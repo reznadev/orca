@@ -9,6 +9,7 @@ import {
   type BridgeNativeVerb
 } from '../bridge/native-capabilities/bridge-native-verbs'
 import { serveDeviceStoreVerb } from './device-store-verb-server'
+import { createDocumentNativeAuthority } from './document-native-authority'
 
 export function useShellNativeVerb(
   hostId: string,
@@ -20,8 +21,13 @@ export function useShellNativeVerb(
   const serveDeviceVerb = useNativeDeviceVerbs(sessionId)
   const servePdfView = useNativePdfViewer(hostId, sessionId)
   const serveImageAction = useNativeImageActions(sessionId)
-  return (verb: BridgeNativeVerb, params: unknown): Promise<unknown> => {
-    if (clientId === null || getClientId(hostId) !== clientId) {
+  const { isCurrent: hasNativeAuthority, fenceStorageWrite } = createDocumentNativeAuthority(
+    hostId,
+    clientId,
+    getClientId
+  )
+  const serveNativeVerb = (verb: BridgeNativeVerb, params: unknown): Promise<unknown> => {
+    if (!hasNativeAuthority()) {
       return verb === BRIDGE_STORE_VERB
         ? Promise.resolve({ refusal: 'unavailable' })
         : Promise.reject(new Error('the document has no current native authority'))
@@ -37,4 +43,5 @@ export function useShellNativeVerb(
           ? serveImageAction(params)
           : serveDeviceVerb(verb, params)
   }
+  return { fenceStorageWrite, serveNativeVerb }
 }
