@@ -153,9 +153,14 @@ subscribeMobileUiLanguage(() => {
 })
 stampPageMountState(target, 'started')
 
+let retireCatalogs: (() => void) | undefined
+window.addEventListener('pagehide', () => retireCatalogs?.(), { once: true })
 bootstrapShellPage({
   target,
-  client: createShellPageClient(),
+  client: createShellPageClient(() => {
+    target.style.visibility = 'hidden'
+    retireCatalogs?.()
+  }),
   replaceUrl: (href) => {
     history.replaceState(null, '', href)
   },
@@ -167,7 +172,7 @@ bootstrapShellPage({
     publishPageDeviceStore(deviceStore)
     // A shell that skipped the catalog chunks has the page read its catalog from the desktop; before the first load.
     if (session.grants.native.includes(BRIDGE_HOST_CATALOGS_GRANT)) {
-      startPageLocaleCatalogs({ client, store: deviceStore })
+      retireCatalogs = startPageLocaleCatalogs({ client, store: deviceStore })
     }
     // Subscribe before the first catalog load so a switch during startup is not lost; the latest request wins.
     let uiLocaleActivation = activatePageUiLocale(session.uiLocale)
